@@ -41,7 +41,7 @@
   .seg { display: inline-flex; background: #0e0a1e; border-radius: 12px; padding: 4px; gap: 4px; flex-wrap: wrap; }
   .seg button { padding: 8px 16px; border-radius: 9px; background: transparent; color: var(--dim); font-weight: 700; }
   .seg button.on { background: var(--hot); color: #fff; }
-  .opts { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 18px; }
+  .opts { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
   .players { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 10px; }
   .players input { font-size: 16px; padding: 8px 10px; width: 100%; }
   .players .p { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--dim); }
@@ -163,6 +163,7 @@
     <div class="row opts">
       <div><div class="lbl">題數</div><div class="seg" id="rounds"></div></div>
       <div><div class="lbl">每次播放</div><div class="seg" id="clip"></div></div>
+      <div><div class="lbl">播哪一段</div><div class="seg" id="part"></div><div class="p" id="partNote" style="font-size:12px;color:var(--dim);margin-top:6px"></div></div>
       <div><div class="lbl">玩家人數</div><div class="seg" id="np"></div></div>
     </div>
     <div class="row">
@@ -210,20 +211,24 @@
   const COLORS = ['var(--p1)', 'var(--p2)', 'var(--p3)', 'var(--p4)'];
   const ANSWER_SECS = 15;
   const saved = JSON.parse(localStorage.getItem('songquiz') || '{}');
-  const cfg = { rounds: saved.rounds || 10, clip: saved.clip || 5, np: saved.np || 1, names: saved.names || ['玩家 1', '玩家 2', '玩家 3', '玩家 4'], theme: saved.theme || '五月天' };
+  const cfg = { rounds: saved.rounds || 10, clip: saved.clip || 5, part: saved.part || 'chorus', np: saved.np || 1, names: saved.names || ['玩家 1', '玩家 2', '玩家 3', '玩家 4'], theme: saved.theme || '五月天' };
   $('theme').value = cfg.theme;
 
   // ---------------------------------------------------------------- setup screen
   $('chips').innerHTML = PRESETS.map((p) => `<button class="chip">${p}</button>`).join('');
   $('chips').onclick = (e) => { if (e.target.classList.contains('chip')) { $('theme').value = e.target.textContent; } };
-  function seg(id, values, key, fmt) {
+  function seg(id, values, key, fmt, after) {
     const el = $(id);
     const draw = () => { el.innerHTML = values.map((v) => `<button data-v="${v}" class="${cfg[key] === v ? 'on' : ''}">${fmt(v)}</button>`).join(''); };
-    el.onclick = (e) => { const v = e.target.dataset.v; if (v) { cfg[key] = +v; draw(); if (key === 'np') drawPlayers(); } };
+    el.onclick = (e) => { const v = e.target.dataset.v; if (v) { cfg[key] = isNaN(+v) ? v : +v; draw(); if (key === 'np') drawPlayers(); after && after(); } };
     draw();
   }
   seg('rounds', [5, 10, 15, 20], 'rounds', (v) => `${v} 題`);
   seg('clip', [3, 5, 10], 'clip', (v) => `${v} 秒`);
+  const PART_NOTE = { chorus: '電腦會自動找出片段裡最熱鬧的地方，通常就是副歌', start: 'Apple 的試聽片段多半從歌曲中段開始，所以這裡是「片段的開頭」，不一定是真正的前奏', random: '從片段裡隨便挑一個地方，最難！' };
+  const drawPartNote = () => { $('partNote').textContent = PART_NOTE[cfg.part]; };
+  seg('part', ['start', 'chorus', 'random'], 'part', (v) => ({ start: '前奏', chorus: '副歌', random: '隨機' }[v]), drawPartNote);
+  drawPartNote();
   seg('np', [1, 2, 3, 4], 'np', (v) => `${v} 人`);
   function drawPlayers() {
     $('players').innerHTML = cfg.np === 1 ? '<div class="p" style="grid-column:1/-1">一個人玩：直接點答案，或按 1 2 3 4 作答</div>'
@@ -288,9 +293,26 @@
     // unlock audio playback on this click
     audio.src = songs[0].preview; audio.muted = true; audio.play().catch(() => {}); audio.pause(); audio.muted = false;
     const order = shuffle(songs.slice()).slice(0, Math.min(cfg.rounds, songs.length));
+    if (cfg.part === 'chorus') chorusOf(order[0]);
     G = { songs, order, i: -1, players: Array.from({ length: cfg.np }, (_, i) => ({ name: cfg.names[i] || `玩家 ${i + 1}`, score: 0, right: 0, c: COLORS[i] })), history: [] };
     show('game');
     next();
+  }
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  // the chorus is usually the loudest, fullest stretch of the preview: find the clip-long window with the most energy
+  function chorusOf(song) {
+    if (!song.chorusP || song.chorusClip !== cfg.clip) song.chorusClip = cfg.clip, song.chorusP = (async () => {
+      const ab = await (await fetch(song.preview)).arrayBuffer();
+      const ctx = new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(1, 2, 44100);
+      const buf = await new Promise((res, rej) => { const pr = ctx.decodeAudioData(ab, res, rej); if (pr && pr.then) pr.then(res, rej); });
+      const ch = buf.getChannelData(0), hop = Math.floor(buf.sampleRate / 4), e = [];
+      for (let i = 0; i + hop <= ch.length; i += hop) { let sum = 0; for (let j = i; j < i + hop; j += 8) sum += ch[j] * ch[j]; e.push(sum); }
+      const w = Math.max(1, Math.round(cfg.clip * 4));
+      let best = -1, bi = 0, cur = 0;
+      for (let i = 0; i < e.length; i++) { cur += e[i]; if (i >= w) cur -= e[i - w]; if (i >= w - 1 && cur > best) { best = cur; bi = i - w + 1; } }
+      return Math.max(0, Math.min(bi / 4, buf.duration - cfg.clip - 0.5));
+    })().catch(() => null);
+    return song.chorusP;
   }
   function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 
@@ -317,9 +339,14 @@
     // preload the one after this
     const after = G.order[G.i + 1]; if (after) { preload.src = after.preview; preload.load(); }
     audio.src = song.preview;
-    audio.onloadedmetadata = () => {
+    if (after && cfg.part === 'chorus') chorusOf(after);
+    audio.onloadedmetadata = async () => {
       const dur = isFinite(audio.duration) ? audio.duration : 30;
-      R.offset = Math.max(0, Math.random() * Math.max(0, dur - cfg.clip - 2));
+      if (cfg.part === 'start') R.offset = 0;
+      else if (cfg.part === 'chorus') {
+        const c = await Promise.race([chorusOf(song), sleep(5000).then(() => null)]);
+        R.offset = c != null ? c : Math.max(0, Math.random() * Math.max(0, dur - cfg.clip - 2));
+      } else R.offset = Math.max(0, Math.random() * Math.max(0, dur - cfg.clip - 2));
       setTimeout(() => { if (R && R.song === song) playClip(true); }, 600);
     };
     audio.onerror = () => { $('status').textContent = '這首歌播不出來，換下一首…'; setTimeout(next, 1200); };
