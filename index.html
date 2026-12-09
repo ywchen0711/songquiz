@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>猜歌王</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #120d24; --panel: #1d1638; --line: #3a2f66; --ink: #fff6e8; --dim: #b4a8d6;
+    --hot: #ff4f8b; --gold: #ffd25a; --ok: #3ee08f; --bad: #ff5a5a;
+    --p1: #ff4f8b; --p2: #36c2ff; --p3: #ffd25a; --p4: #8cf05a;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: radial-gradient(1200px 700px at 50% -10%, #3a1d6e 0%, var(--bg) 60%) fixed; color: var(--ink);
+    font-family: 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif; overflow: hidden; }
+  button { font: inherit; color: inherit; cursor: pointer; border: 0; }
+  .screen { position: fixed; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; padding: 24px; }
+  .screen.on { display: flex; }
+  .lights { position: fixed; inset: 0; pointer-events: none; background:
+      radial-gradient(500px 300px at 10% 110%, #ff4f8b33, transparent 70%),
+      radial-gradient(500px 300px at 90% 110%, #36c2ff33, transparent 70%); }
+
+  /* ---------- setup */
+  h1 { font-size: clamp(48px, 9vw, 96px); font-weight: 900; margin: 0 0 4px; letter-spacing: 6px;
+    background: linear-gradient(180deg, #fff 0%, var(--gold) 55%, var(--hot) 100%); -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 0 18px #ff4f8b88); }
+  .sub { color: var(--dim); margin: 0 0 28px; font-size: 18px; }
+  .card { background: var(--panel); border: 2px solid var(--line); border-radius: 20px; padding: 24px 28px; width: min(720px, 100%); box-shadow: 0 20px 60px #0008; }
+  .row { margin: 0 0 18px; }
+  .row:last-child { margin-bottom: 0; }
+  .lbl { font-weight: 700; color: var(--dim); font-size: 15px; margin-bottom: 8px; }
+  .theme { display: flex; gap: 10px; }
+  input[type=text] { flex: 1; font: inherit; font-size: 22px; padding: 12px 16px; border-radius: 12px; border: 2px solid var(--line); background: #0e0a1e; color: var(--ink); outline: none; }
+  input[type=text]:focus { border-color: var(--hot); }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .chip { padding: 6px 14px; border-radius: 999px; background: #2a2150; color: var(--ink); font-size: 15px; }
+  .chip:hover { background: #3a2f70; }
+  .seg { display: inline-flex; background: #0e0a1e; border-radius: 12px; padding: 4px; gap: 4px; flex-wrap: wrap; }
+  .seg button { padding: 8px 16px; border-radius: 9px; background: transparent; color: var(--dim); font-weight: 700; }
+  .seg button.on { background: var(--hot); color: #fff; }
+  .opts { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 18px; }
+  .players { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 10px; }
+  .players input { font-size: 16px; padding: 8px 10px; width: 100%; }
+  .players .p { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--dim); }
+  .go { margin-top: 22px; width: 100%; padding: 16px; border-radius: 14px; font-size: 26px; font-weight: 900; letter-spacing: 4px;
+    background: linear-gradient(90deg, var(--hot), #ff8a3d); color: #fff; box-shadow: 0 8px 30px #ff4f8b66; }
+  .go:disabled { opacity: 0.5; cursor: default; }
+  .msg { min-height: 24px; margin-top: 12px; text-align: center; color: var(--gold); }
+  .credit { position: fixed; bottom: 10px; left: 0; right: 0; text-align: center; color: #8a80b0; font-size: 13px; }
+  .credit a { color: #b4a8d6; }
+
+  /* ---------- game */
+  #game { justify-content: flex-start; padding-top: 18px; }
+  .top { width: min(1100px, 100%); display: flex; justify-content: space-between; align-items: center; font-weight: 700; color: var(--dim); }
+  .top .q { font-size: 20px; color: var(--ink); }
+  .scores { display: flex; gap: 10px; }
+  .score { padding: 6px 14px; border-radius: 12px; background: var(--panel); border: 2px solid var(--c); min-width: 110px; text-align: center; }
+  .score b { display: block; font-size: 22px; color: var(--c); }
+  .score.locked { opacity: 0.45; }
+  .score.right { box-shadow: 0 0 0 3px var(--ok), 0 0 24px var(--ok); }
+  .stage { flex: 1; width: min(1100px, 100%); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; }
+  .disc-wrap { position: relative; width: 210px; height: 210px; }
+  .disc { width: 100%; height: 100%; border-radius: 50%; background:
+      radial-gradient(circle, #111 0 14%, var(--hot) 14.5% 22%, #111 22.5% 24%, #1a1a1a 24% 100%);
+    box-shadow: 0 0 0 6px #000, 0 0 50px #ff4f8b55; position: relative; overflow: hidden; }
+  .disc::after { content: ''; position: absolute; inset: 0; border-radius: 50%; background: repeating-radial-gradient(circle, transparent 0 4px, #ffffff08 4px 5px); }
+  .disc.spin { animation: spin 1.6s linear infinite; }
+  .disc.reveal { animation: none; }
+  .disc img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .4s; border-radius: 50%; }
+  .disc.reveal img { opacity: 1; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .eq { position: absolute; left: 50%; bottom: -34px; transform: translateX(-50%); display: flex; gap: 5px; height: 26px; align-items: flex-end; }
+  .eq i { width: 7px; background: var(--gold); border-radius: 3px; height: 4px; }
+  .eq.on i { animation: eq .5s ease-in-out infinite alternate; }
+  .eq i:nth-child(2) { animation-delay: .1s !important; } .eq i:nth-child(3) { animation-delay: .25s !important; } .eq i:nth-child(4) { animation-delay: .05s !important; } .eq i:nth-child(5) { animation-delay: .3s !important; } .eq i:nth-child(6) { animation-delay: .15s !important; }
+  @keyframes eq { from { height: 4px; } to { height: 26px; } }
+  .timer { width: min(620px, 90%); height: 10px; border-radius: 6px; background: #0e0a1e; overflow: hidden; margin-top: 18px; }
+  .timer div { height: 100%; width: 100%; background: linear-gradient(90deg, var(--ok), var(--gold), var(--bad)); transform-origin: left; }
+  .status { font-size: 22px; font-weight: 700; min-height: 32px; text-align: center; }
+  .answers { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; width: min(900px, 100%); }
+  .ans { position: relative; padding: 18px 20px 18px 70px; border-radius: 16px; background: var(--panel); border: 2px solid var(--line); text-align: left; font-size: clamp(18px, 2.4vw, 26px); font-weight: 700; min-height: 76px; transition: transform .1s, background .2s; }
+  .ans:hover:not(:disabled) { transform: translateY(-2px); border-color: var(--hot); }
+  .ans .k { position: absolute; left: 16px; top: 50%; transform: translateY(-50%); width: 40px; height: 40px; border-radius: 10px; background: #0e0a1e; display: grid; place-items: center; font-weight: 900; color: var(--gold); }
+  .ans.correct { background: #12402c; border-color: var(--ok); }
+  .ans.wrong { background: #401818; border-color: var(--bad); opacity: .75; }
+  .ans .who { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); display: flex; gap: 4px; }
+  .ans .who span { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 900; color: #111; }
+  .ans:disabled { cursor: default; }
+  .keys { color: #8a80b0; font-size: 14px; text-align: center; }
+  .tools { display: flex; gap: 10px; }
+  .tool { padding: 8px 16px; border-radius: 10px; background: #2a2150; font-size: 15px; font-weight: 700; }
+  .tool:disabled { opacity: .4; cursor: default; }
+  .reveal-info { text-align: center; min-height: 54px; }
+  .reveal-info .t { font-size: 26px; font-weight: 900; color: var(--gold); }
+  .reveal-info .a { color: var(--dim); font-size: 15px; }
+  .reveal-info a { color: var(--p2); }
+  .pop { position: fixed; font-weight: 900; font-size: 30px; pointer-events: none; animation: pop 1s ease-out forwards; text-shadow: 0 2px 8px #000; }
+  @keyframes pop { from { transform: translateY(0); opacity: 1; } to { transform: translateY(-60px); opacity: 0; } }
+
+  /* ---------- results */
+  .podium { display: flex; flex-direction: column; gap: 10px; width: min(560px, 100%); margin: 10px 0 20px; }
+  .rank { display: flex; align-items: center; gap: 14px; padding: 14px 20px; border-radius: 14px; background: var(--panel); border: 2px solid var(--c); font-size: 22px; font-weight: 700; }
+  .rank .m { font-size: 30px; width: 40px; text-align: center; }
+  .rank .n { flex: 1; color: var(--c); }
+  .played { width: min(820px, 100%); max-height: 34vh; overflow: auto; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 18px; }
+  .song { display: flex; gap: 10px; align-items: center; background: #1a1433; border-radius: 10px; padding: 6px; font-size: 14px; }
+  .song img { width: 44px; height: 44px; border-radius: 6px; }
+  .song a { color: var(--ink); text-decoration: none; }
+  .song small { color: var(--dim); display: block; }
+  .btns { display: flex; gap: 12px; }
+  .btns button { padding: 14px 28px; border-radius: 12px; font-size: 20px; font-weight: 900; background: #2a2150; }
+  .btns button.main { background: linear-gradient(90deg, var(--hot), #ff8a3d); }
+  @media (max-width: 640px) {
+    .opts { grid-template-columns: 1fr; }
+    .players { grid-template-columns: 1fr 1fr; }
+    .answers { grid-template-columns: 1fr; }
+    .disc-wrap { width: 150px; height: 150px; }
+    .score { min-width: 70px; padding: 4px 8px; }
+    .played { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="lights"></div>
+
+<!-- setup -->
+<section id="setup" class="screen on">
+  <h1>猜歌王</h1>
+  <p class="sub">聽幾秒鐘，從四個歌名裡選出正確答案！</p>
+  <div class="card">
+    <div class="row">
+      <div class="lbl">主題（歌手或樂團）</div>
+      <div class="theme"><input id="theme" type="text" value="五月天" maxlength="40" autocomplete="off"></div>
+      <div class="chips" id="chips"></div>
+    </div>
+    <div class="row opts">
+      <div><div class="lbl">題數</div><div class="seg" id="rounds"></div></div>
+      <div><div class="lbl">每次播放</div><div class="seg" id="clip"></div></div>
+      <div><div class="lbl">玩家人數</div><div class="seg" id="np"></div></div>
+    </div>
+    <div class="row">
+      <div class="players" id="players"></div>
+    </div>
+    <button class="go" id="go">開始！</button>
+    <div class="msg" id="msg"></div>
+  </div>
+  <div class="credit">歌曲試聽片段由 Apple Music 提供，每首都附有收聽連結</div>
+</section>
+
+<!-- game -->
+<section id="game" class="screen">
+  <div class="top"><div class="q" id="qn"></div><div class="scores" id="scores"></div></div>
+  <div class="stage">
+    <div class="disc-wrap">
+      <div class="disc" id="disc"><img id="art" alt=""></div>
+      <div class="eq" id="eq"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    </div>
+    <div class="timer"><div id="bar"></div></div>
+    <div class="status" id="status"></div>
+    <div class="answers" id="answers"></div>
+    <div class="reveal-info" id="info"></div>
+    <div class="tools"><button class="tool" id="replay">🔁 再聽一次</button><button class="tool" id="next">下一題 ▶</button></div>
+    <div class="keys" id="keys"></div>
+  </div>
+</section>
+
+<!-- results -->
+<section id="results" class="screen">
+  <h1 style="font-size:64px">結果</h1>
+  <div class="podium" id="podium"></div>
+  <div class="played" id="played"></div>
+  <div class="btns"><button class="main" id="again">再玩一次</button><button id="home">換主題</button></div>
+</section>
+
+<script>
+'use strict';
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const PRESETS = ['五月天', '周杰倫', '蔡依林', '陳奕迅', '告五人', '孫燕姿', 'S.H.E', '林俊傑', '鄧紫棋', '動力火車', '張惠妹', '草東沒有派對'];
+  const KEYS = [['1', '2', '3', '4'], ['q', 'w', 'e', 'r'], ['a', 's', 'd', 'f'], ['z', 'x', 'c', 'v']];
+  const LETTERS = ['A', 'B', 'C', 'D'];
+  const COLORS = ['var(--p1)', 'var(--p2)', 'var(--p3)', 'var(--p4)'];
+  const ANSWER_SECS = 15;
+  const saved = JSON.parse(localStorage.getItem('songquiz') || '{}');
+  const cfg = { rounds: saved.rounds || 10, clip: saved.clip || 5, np: saved.np || 1, names: saved.names || ['玩家 1', '玩家 2', '玩家 3', '玩家 4'], theme: saved.theme || '五月天' };
+  $('theme').value = cfg.theme;
+
+  // ---------------------------------------------------------------- setup screen
+  $('chips').innerHTML = PRESETS.map((p) => `<button class="chip">${p}</button>`).join('');
+  $('chips').onclick = (e) => { if (e.target.classList.contains('chip')) { $('theme').value = e.target.textContent; } };
+  function seg(id, values, key, fmt) {
+    const el = $(id);
+    const draw = () => { el.innerHTML = values.map((v) => `<button data-v="${v}" class="${cfg[key] === v ? 'on' : ''}">${fmt(v)}</button>`).join(''); };
+    el.onclick = (e) => { const v = e.target.dataset.v; if (v) { cfg[key] = +v; draw(); if (key === 'np') drawPlayers(); } };
+    draw();
+  }
+  seg('rounds', [5, 10, 15, 20], 'rounds', (v) => `${v} 題`);
+  seg('clip', [3, 5, 10], 'clip', (v) => `${v} 秒`);
+  seg('np', [1, 2, 3, 4], 'np', (v) => `${v} 人`);
+  function drawPlayers() {
+    $('players').innerHTML = cfg.np === 1 ? '<div class="p" style="grid-column:1/-1">一個人玩：用滑鼠點、或按 1 2 3 4 作答</div>'
+      : Array.from({ length: cfg.np }, (_, i) => `<div class="p"><span style="color:${COLORS[i]}">● 按鍵 ${KEYS[i].join(' ').toUpperCase()}</span><input type="text" data-i="${i}" value="${esc(cfg.names[i])}" maxlength="10"></div>`).join('')
+        + '<div class="p" style="grid-column:1/-1">多人一起玩：每個人用自己那一排鍵搶答，答錯就鎖住，越快答對分數越高</div>';
+    $('players').querySelectorAll('input').forEach((inp) => { inp.oninput = () => { cfg.names[+inp.dataset.i] = inp.value || `玩家 ${+inp.dataset.i + 1}`; }; });
+  }
+  drawPlayers();
+  function esc(s) { return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+  function show(id) { document.querySelectorAll('.screen').forEach((s) => s.classList.toggle('on', s.id === id)); }
+
+  // ---------------------------------------------------------------- songs
+  // a song's base title, so "倔強 (Live)" and "倔強" count as one song
+  const base = (t) => t.replace(/[（(\[【].*?[)）\]】]/g, '').replace(/\s*#\S+/g, '').replace(/\s+-\s+.*$/, '').replace(/\s*feat\..*$/i, '').trim();
+  function jsonp(url) {
+    return new Promise((resolve, reject) => {
+      const cb = 'sq' + Math.random().toString(36).slice(2);
+      const s = document.createElement('script');
+      const t = setTimeout(() => { cleanup(); reject(new Error('timeout')); }, 12000);
+      const cleanup = () => { clearTimeout(t); delete window[cb]; s.remove(); };
+      window[cb] = (d) => { cleanup(); resolve(d); };
+      s.onerror = () => { cleanup(); reject(new Error('load')); };
+      s.src = url + '&callback=' + cb; document.head.appendChild(s);
+    });
+  }
+  async function search(term) {
+    const url = `https://itunes.apple.com/search?term=${encodeURIComponent(term)}&country=tw&media=music&entity=song&limit=200&lang=zh_tw`;
+    let d;
+    try { const r = await fetch(url); d = await r.json(); } catch (e) { d = await jsonp(url); }
+    let list = (d.results || []).filter((x) => x.previewUrl && x.trackName);
+    // keep the artist's own songs when the theme is an artist's name
+    const t = term.toLowerCase();
+    const own = list.filter((x) => (x.artistName || '').toLowerCase().includes(t));
+    if (own.length >= 8) list = own;
+    const seen = new Map();
+    for (const x of list) {
+      const b = base(x.trackName);
+      if (!b || seen.has(b)) continue;
+      seen.set(b, { title: b, full: x.trackName, artist: x.artistName, album: x.collectionName, preview: x.previewUrl,
+        art: (x.artworkUrl100 || '').replace('100x100bb', '400x400bb'), link: x.trackViewUrl || x.collectionViewUrl });
+    }
+    return [...seen.values()];
+  }
+
+  // ---------------------------------------------------------------- the game
+  let G = null;
+  const audio = new Audio(); audio.preload = 'auto';
+  let preload = new Audio(); preload.preload = 'auto';
+  $('go').onclick = start;
+  $('theme').onkeydown = (e) => { if (e.key === 'Enter') start(); };
+  async function start() {
+    const term = $('theme').value.trim();
+    if (!term) return;
+    cfg.theme = term;
+    localStorage.setItem('songquiz', JSON.stringify(cfg));
+    $('go').disabled = true; $('msg').textContent = `正在找「${term}」的歌…`;
+    let songs = [];
+    try { songs = await search(term); } catch (e) { songs = []; }
+    $('go').disabled = false;
+    if (songs.length < 4) { $('msg').textContent = songs.length ? `「${term}」只找到 ${songs.length} 首有試聽的歌，至少要 4 首。換個主題吧！` : `找不到「${term}」的歌，檢查一下網路或換個主題。`; return; }
+    $('msg').textContent = '';
+    // unlock audio playback on this click
+    audio.src = songs[0].preview; audio.muted = true; audio.play().catch(() => {}); audio.pause(); audio.muted = false;
+    const order = shuffle(songs.slice()).slice(0, Math.min(cfg.rounds, songs.length));
+    G = { songs, order, i: -1, players: Array.from({ length: cfg.np }, (_, i) => ({ name: cfg.names[i] || `玩家 ${i + 1}`, score: 0, right: 0, c: COLORS[i] })), history: [] };
+    show('game');
+    next();
+  }
+  function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+
+  function drawScores() {
+    $('scores').innerHTML = G.players.map((p, i) => `<div class="score ${R && R.locked[i] ? 'locked' : ''} ${R && R.right[i] ? 'right' : ''}" style="--c:${p.c}">${esc(p.name)}<b>${p.score}</b></div>`).join('');
+  }
+  let R = null;   // the current round
+  function next() {
+    stopTimers();
+    G.i++;
+    if (G.i >= G.order.length) return results();
+    const song = G.order[G.i];
+    const wrong = shuffle(G.songs.filter((s) => s !== song)).slice(0, 3);
+    const choices = shuffle([song, ...wrong]);
+    R = { song, choices, answer: choices.indexOf(song), locked: [], right: [], picks: {}, open: false, done: false, t0: 0, offset: 0, extra: 0 };
+    $('qn').textContent = `第 ${G.i + 1} / ${G.order.length} 題　·　${cfg.theme}`;
+    $('answers').innerHTML = choices.map((c, i) => `<button class="ans" data-i="${i}" disabled><span class="k">${cfg.np === 1 ? i + 1 : LETTERS[i]}</span>${esc(c.title)}<span class="who"></span></button>`).join('');
+    $('keys').textContent = cfg.np === 1 ? '點選答案，或按 1 2 3 4' : G.players.map((p, i) => `${p.name}：${KEYS[i].join(' ').toUpperCase()}`).join('　｜　') + '　（依序對應 A B C D）';
+    $('info').innerHTML = ''; $('status').textContent = '準備…'; $('next').disabled = true; $('replay').disabled = true;
+    $('disc').classList.remove('reveal', 'spin'); $('art').removeAttribute('src');
+    $('bar').style.transition = 'none'; $('bar').style.transform = 'scaleX(1)';
+    drawScores();
+    // preload the one after this
+    const after = G.order[G.i + 1]; if (after) { preload.src = after.preview; preload.load(); }
+    audio.src = song.preview;
+    audio.onloadedmetadata = () => {
+      const dur = isFinite(audio.duration) ? audio.duration : 30;
+      R.offset = Math.max(0, Math.random() * Math.max(0, dur - cfg.clip - 2));
+      setTimeout(() => { if (R && R.song === song) playClip(true); }, 600);
+    };
+    audio.onerror = () => { $('status').textContent = '這首歌播不出來，換下一首…'; setTimeout(next, 1200); };
+    audio.load();
+  }
+  let clipT = null, ansT = null, tick = null;
+  function stopTimers() { clearTimeout(clipT); clearTimeout(ansT); clearInterval(tick); audio.pause(); }
+  function playClip(first) {
+    clearTimeout(clipT);
+    audio.currentTime = R.offset;
+    audio.play().then(() => {
+      $('disc').classList.add('spin'); $('eq').classList.add('on');
+      if (first) openAnswers();
+      clipT = setTimeout(() => { audio.pause(); $('disc').classList.remove('spin'); $('eq').classList.remove('on'); }, cfg.clip * 1000);
+    }).catch(() => { $('status').textContent = '點一下畫面讓瀏覽器開始播放'; document.body.addEventListener('click', () => playClip(first), { once: true }); });
+  }
+  function openAnswers() {
+    R.open = true; R.t0 = performance.now();
+    document.querySelectorAll('.ans').forEach((b) => { b.disabled = false; });
+    $('replay').disabled = false;
+    $('status').textContent = cfg.np === 1 ? '這是哪一首？' : '搶答！';
+    const bar = $('bar'); void bar.offsetWidth;
+    bar.style.transition = `transform ${ANSWER_SECS}s linear`; bar.style.transform = 'scaleX(0)';
+    ansT = setTimeout(() => reveal(), ANSWER_SECS * 1000);
+  }
+  function answer(p, i) {
+    if (!R || !R.open || R.done || R.locked[p] || R.right[p]) return;
+    const b = document.querySelector(`.ans[data-i="${i}"]`);
+    const who = b.querySelector('.who');
+    who.insertAdjacentHTML('beforeend', `<span style="background:${G.players[p].c}">${cfg.np === 1 ? '✓' : p + 1}</span>`);
+    if (i === R.answer) {
+      const t = (performance.now() - R.t0) / 1000;
+      const firstRight = !R.right.some(Boolean);
+      const pts = Math.round(500 + 500 * Math.max(0, 1 - t / ANSWER_SECS)) + (cfg.np > 1 && firstRight ? 200 : 0);
+      G.players[p].score += pts; G.players[p].right++;
+      R.right[p] = true;
+      popAt(b, `+${pts}`, 'var(--ok)');
+    } else {
+      R.locked[p] = true;
+      popAt(b, cfg.np === 1 ? '✗' : `${G.players[p].name} ✗`, 'var(--bad)');
+      if (cfg.np === 1) b.classList.add('wrong');
+    }
+    drawScores();
+    const allDone = G.players.every((_, k) => R.locked[k] || R.right[k]);
+    if (cfg.np === 1 || allDone) reveal();
+  }
+  function popAt(el, text, color) {
+    const r = el.getBoundingClientRect();
+    const d = document.createElement('div'); d.className = 'pop'; d.textContent = text; d.style.color = color;
+    d.style.left = (r.left + r.width / 2 - 40) + 'px'; d.style.top = (r.top - 10) + 'px';
+    document.body.appendChild(d); setTimeout(() => d.remove(), 1000);
+  }
+  function reveal() {
+    if (!R || R.done) return;
+    R.done = true; R.open = false;
+    clearTimeout(ansT); clearTimeout(clipT);
+    const bar = $('bar'); const cur = getComputedStyle(bar).transform; bar.style.transition = 'none'; bar.style.transform = cur;
+    document.querySelectorAll('.ans').forEach((b, i) => { b.disabled = true; if (i === R.answer) b.classList.add('correct'); else if (b.querySelector('.who').children.length) b.classList.add('wrong'); });
+    const s = R.song;
+    $('art').src = s.art; $('disc').classList.remove('spin'); $('disc').classList.add('reveal'); $('eq').classList.add('on');
+    const anyRight = R.right.some(Boolean);
+    $('status').innerHTML = anyRight ? (cfg.np === 1 ? '答對了！🎉' : `${G.players.filter((_, k) => R.right[k]).map((p) => esc(p.name)).join('、')} 答對！`) : '答案是…';
+    $('info').innerHTML = `<div class="t">${esc(s.full)}</div><div class="a">${esc(s.artist)}・${esc(s.album || '')}　<a href="${s.link}" target="_blank" rel="noopener">在 Apple Music 收聽 ↗</a></div>`;
+    G.history.push({ ...s, got: anyRight });
+    // let the song keep playing a little during the reveal
+    audio.play().catch(() => {});
+    clipT = setTimeout(() => { audio.pause(); $('disc').classList.remove('spin'); $('eq').classList.remove('on'); }, 6000);
+    $('replay').disabled = true; $('next').disabled = false;
+    $('next').textContent = G.i + 1 >= G.order.length ? '看結果 ▶' : '下一題 ▶';
+    drawScores();
+  }
+  $('replay').onclick = () => { if (R && R.open) playClip(false); };
+  $('next').onclick = () => { if (R && R.done) next(); };
+  $('answers').onclick = (e) => {
+    const b = e.target.closest('.ans'); if (!b || b.disabled) return;
+    if (cfg.np === 1) answer(0, +b.dataset.i);
+  };
+  document.addEventListener('keydown', (e) => {
+    if (!$('game').classList.contains('on')) return;
+    const k = e.key.toLowerCase();
+    if ((k === 'enter' || k === ' ') && R && R.done) { e.preventDefault(); next(); return; }
+    if (k === ' ' && R && R.open) { e.preventDefault(); playClip(false); return; }
+    for (let p = 0; p < cfg.np; p++) { const i = KEYS[p].indexOf(k); if (i >= 0) { answer(p, i); return; } }
+  });
+
+  // ---------------------------------------------------------------- results
+  function results() {
+    stopTimers();
+    const ranked = G.players.slice().sort((a, b) => b.score - a.score);
+    const medals = ['🥇', '🥈', '🥉', '🎵'];
+    $('podium').innerHTML = ranked.map((p, i) => `<div class="rank" style="--c:${p.c}"><span class="m">${medals[i]}</span><span class="n">${esc(p.name)}</span><span>${p.right} / ${G.order.length} 題　${p.score} 分</span></div>`).join('');
+    $('played').innerHTML = G.history.map((s) => `<div class="song"><img src="${s.art.replace('400x400bb', '100x100bb')}" alt=""><div><a href="${s.link}" target="_blank" rel="noopener">${s.got ? '✅' : '❌'} ${esc(s.full)}</a><small>${esc(s.artist)}</small></div></div>`).join('');
+    show('results');
+  }
+  $('again').onclick = () => { $('theme').value = cfg.theme; start(); };
+  $('home').onclick = () => { show('setup'); $('theme').focus(); };
+  window.__sq = { get G() { return G; }, get R() { return R; }, answer };
+})();
+</script>
+</body>
+</html>
