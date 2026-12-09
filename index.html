@@ -14,9 +14,10 @@
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; background: radial-gradient(1200px 700px at 50% -10%, #3a1d6e 0%, var(--bg) 60%) fixed; color: var(--ink);
-    font-family: 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif; overflow: hidden; }
+    font-family: 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif; overflow: hidden; -webkit-text-size-adjust: 100%; }
   button { font: inherit; color: inherit; cursor: pointer; border: 0; }
-  .screen { position: fixed; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; padding: 24px; }
+  .screen { position: fixed; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: safe center; padding: 24px; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+  .screen > * { flex-shrink: 0; }
   .screen.on { display: flex; }
   .lights { position: fixed; inset: 0; pointer-events: none; background:
       radial-gradient(500px 300px at 10% 110%, #ff4f8b33, transparent 70%),
@@ -32,7 +33,7 @@
   .row:last-child { margin-bottom: 0; }
   .lbl { font-weight: 700; color: var(--dim); font-size: 15px; margin-bottom: 8px; }
   .theme { display: flex; gap: 10px; }
-  input[type=text] { flex: 1; font: inherit; font-size: 22px; padding: 12px 16px; border-radius: 12px; border: 2px solid var(--line); background: #0e0a1e; color: var(--ink); outline: none; }
+  input[type=text] { flex: 1; min-width: 0; width: 100%; font: inherit; font-size: 22px; padding: 12px 16px; border-radius: 12px; border: 2px solid var(--line); background: #0e0a1e; color: var(--ink); outline: none; }
   input[type=text]:focus { border-color: var(--hot); }
   .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
   .chip { padding: 6px 14px; border-radius: 999px; background: #2a2150; color: var(--ink); font-size: 15px; }
@@ -48,7 +49,7 @@
     background: linear-gradient(90deg, var(--hot), #ff8a3d); color: #fff; box-shadow: 0 8px 30px #ff4f8b66; }
   .go:disabled { opacity: 0.5; cursor: default; }
   .msg { min-height: 24px; margin-top: 12px; text-align: center; color: var(--gold); }
-  .credit { position: fixed; bottom: 10px; left: 0; right: 0; text-align: center; color: #8a80b0; font-size: 13px; }
+  .credit { margin-top: 16px; text-align: center; color: #8a80b0; font-size: 13px; }
   .credit a { color: #b4a8d6; }
 
   /* ---------- game */
@@ -88,6 +89,11 @@
   .ans .who { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); display: flex; gap: 4px; }
   .ans .who span { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 900; color: #111; }
   .ans:disabled { cursor: default; }
+  .pads { display: grid; gap: 8px; width: min(900px, 100%); }
+  .pad { display: grid; grid-template-columns: 90px repeat(4, 1fr); gap: 6px; align-items: center; }
+  .pad .nm { font-weight: 700; font-size: 14px; color: var(--c); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pad button { padding: 10px 0; border-radius: 10px; background: #2a2150; border: 2px solid var(--c); font-weight: 900; font-size: 18px; color: var(--c); touch-action: manipulation; }
+  .pad button:disabled { opacity: .3; }
   .keys { color: #8a80b0; font-size: 14px; text-align: center; }
   .tools { display: flex; gap: 10px; }
   .tool { padding: 8px 16px; border-radius: 10px; background: #2a2150; font-size: 15px; font-weight: 700; }
@@ -113,10 +119,29 @@
   .btns button { padding: 14px 28px; border-radius: 12px; font-size: 20px; font-weight: 900; background: #2a2150; }
   .btns button.main { background: linear-gradient(90deg, var(--hot), #ff8a3d); }
   @media (max-width: 640px) {
+    .screen { padding: 14px 12px; }
+    h1 { letter-spacing: 2px; }
+    .sub { margin-bottom: 16px; font-size: 15px; }
+    .card { padding: 16px; }
+    #game { padding-top: 10px; }
+    .top { flex-direction: column; gap: 8px; align-items: stretch; }
+    .top .q { font-size: 15px; text-align: center; }
+    .scores { justify-content: center; flex-wrap: wrap; gap: 6px; }
+    .score { font-size: 12px; }
+    .score b { font-size: 17px; }
+    .stage { gap: 12px; justify-content: flex-start; padding-top: 8px; }
+    .status { font-size: 18px; min-height: 26px; }
+    .ans { padding: 10px 12px 10px 54px; min-height: 52px; font-size: 17px; }
+    .ans .k { width: 32px; height: 32px; left: 12px; }
+    .reveal-info .t { font-size: 20px; }
+    .keys { display: none; }
+    .pad { grid-template-columns: 64px repeat(4, 1fr); }
     .opts { grid-template-columns: 1fr; }
     .players { grid-template-columns: 1fr 1fr; }
     .answers { grid-template-columns: 1fr; }
-    .disc-wrap { width: 150px; height: 150px; }
+    .disc-wrap { width: 110px; height: 110px; }
+    .eq { bottom: -26px; }
+    .timer { margin-top: 12px; }
     .score { min-width: 70px; padding: 4px 8px; }
     .played { grid-template-columns: 1fr; }
   }
@@ -160,6 +185,7 @@
     <div class="timer"><div id="bar"></div></div>
     <div class="status" id="status"></div>
     <div class="answers" id="answers"></div>
+    <div class="pads" id="pads"></div>
     <div class="reveal-info" id="info"></div>
     <div class="tools"><button class="tool" id="replay">🔁 再聽一次</button><button class="tool" id="next">下一題 ▶</button></div>
     <div class="keys" id="keys"></div>
@@ -200,9 +226,9 @@
   seg('clip', [3, 5, 10], 'clip', (v) => `${v} 秒`);
   seg('np', [1, 2, 3, 4], 'np', (v) => `${v} 人`);
   function drawPlayers() {
-    $('players').innerHTML = cfg.np === 1 ? '<div class="p" style="grid-column:1/-1">一個人玩：用滑鼠點、或按 1 2 3 4 作答</div>'
+    $('players').innerHTML = cfg.np === 1 ? '<div class="p" style="grid-column:1/-1">一個人玩：直接點答案，或按 1 2 3 4 作答</div>'
       : Array.from({ length: cfg.np }, (_, i) => `<div class="p"><span style="color:${COLORS[i]}">● 按鍵 ${KEYS[i].join(' ').toUpperCase()}</span><input type="text" data-i="${i}" value="${esc(cfg.names[i])}" maxlength="10"></div>`).join('')
-        + '<div class="p" style="grid-column:1/-1">多人一起玩：每個人用自己那一排鍵搶答，答錯就鎖住，越快答對分數越高</div>';
+        + '<div class="p" style="grid-column:1/-1">多人一起玩：每個人用自己那一排鍵、或點自己那一排 A B C D 搶答，答錯就鎖住，越快答對分數越高</div>';
     $('players').querySelectorAll('input').forEach((inp) => { inp.oninput = () => { cfg.names[+inp.dataset.i] = inp.value || `玩家 ${+inp.dataset.i + 1}`; }; });
   }
   drawPlayers();
@@ -224,7 +250,7 @@
     });
   }
   async function search(term) {
-    const url = `https://itunes.apple.com/search?term=${encodeURIComponent(term)}&country=tw&media=music&entity=song&limit=200&lang=zh_tw`;
+    const url = `https://itunes.apple.com/search?term=${encodeURIComponent(term)}&country=tw&entity=song&limit=200&lang=zh_tw`;
     let d;
     try { const r = await fetch(url); d = await r.json(); } catch (e) { d = await jsonp(url); }
     let list = (d.results || []).filter((x) => x.previewUrl && x.trackName);
@@ -283,6 +309,7 @@
     $('qn').textContent = `第 ${G.i + 1} / ${G.order.length} 題　·　${cfg.theme}`;
     $('answers').innerHTML = choices.map((c, i) => `<button class="ans" data-i="${i}" disabled><span class="k">${cfg.np === 1 ? i + 1 : LETTERS[i]}</span>${esc(c.title)}<span class="who"></span></button>`).join('');
     $('keys').textContent = cfg.np === 1 ? '點選答案，或按 1 2 3 4' : G.players.map((p, i) => `${p.name}：${KEYS[i].join(' ').toUpperCase()}`).join('　｜　') + '　（依序對應 A B C D）';
+    $('pads').innerHTML = cfg.np === 1 ? '' : G.players.map((p, k) => `<div class="pad" style="--c:${p.c}"><span class="nm">${esc(p.name)}</span>${LETTERS.map((L, i) => `<button data-p="${k}" data-i="${i}" disabled>${L}</button>`).join('')}</div>`).join('');
     $('info').innerHTML = ''; $('status').textContent = '準備…'; $('next').disabled = true; $('replay').disabled = true;
     $('disc').classList.remove('reveal', 'spin'); $('art').removeAttribute('src');
     $('bar').style.transition = 'none'; $('bar').style.transform = 'scaleX(1)';
@@ -311,7 +338,7 @@
   }
   function openAnswers() {
     R.open = true; R.t0 = performance.now();
-    document.querySelectorAll('.ans').forEach((b) => { b.disabled = false; });
+    document.querySelectorAll('.ans, .pad button').forEach((b) => { b.disabled = false; });
     $('replay').disabled = false;
     $('status').textContent = cfg.np === 1 ? '這是哪一首？' : '搶答！';
     const bar = $('bar'); void bar.offsetWidth;
@@ -329,9 +356,11 @@
       const pts = Math.round(500 + 500 * Math.max(0, 1 - t / ANSWER_SECS)) + (cfg.np > 1 && firstRight ? 200 : 0);
       G.players[p].score += pts; G.players[p].right++;
       R.right[p] = true;
+      document.querySelectorAll(`.pad button[data-p="${p}"]`).forEach((x) => { x.disabled = true; });
       popAt(b, `+${pts}`, 'var(--ok)');
     } else {
       R.locked[p] = true;
+      document.querySelectorAll(`.pad button[data-p="${p}"]`).forEach((x) => { x.disabled = true; });
       popAt(b, cfg.np === 1 ? '✗' : `${G.players[p].name} ✗`, 'var(--bad)');
       if (cfg.np === 1) b.classList.add('wrong');
     }
@@ -350,6 +379,7 @@
     R.done = true; R.open = false;
     clearTimeout(ansT); clearTimeout(clipT);
     const bar = $('bar'); const cur = getComputedStyle(bar).transform; bar.style.transition = 'none'; bar.style.transform = cur;
+    document.querySelectorAll('.pad button').forEach((x) => { x.disabled = true; });
     document.querySelectorAll('.ans').forEach((b, i) => { b.disabled = true; if (i === R.answer) b.classList.add('correct'); else if (b.querySelector('.who').children.length) b.classList.add('wrong'); });
     const s = R.song;
     $('art').src = s.art; $('disc').classList.remove('spin'); $('disc').classList.add('reveal'); $('eq').classList.add('on');
@@ -370,6 +400,7 @@
     const b = e.target.closest('.ans'); if (!b || b.disabled) return;
     if (cfg.np === 1) answer(0, +b.dataset.i);
   };
+  $('pads').onclick = (e) => { const b = e.target.closest('button'); if (b && !b.disabled) answer(+b.dataset.p, +b.dataset.i); };
   document.addEventListener('keydown', (e) => {
     if (!$('game').classList.contains('on')) return;
     const k = e.key.toLowerCase();
